@@ -1,0 +1,20 @@
+[project]
+name = "straview"
+version = "0.1.0"
+description = "Fetch your Strava data, chart it, and generate your year wrapped."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.32",
+    "matplotlib>=3.9",
+]
+
+[project.scripts]
+straview = "straview.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"

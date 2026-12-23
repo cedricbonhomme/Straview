@@ -106,3 +106,10 @@ respected.
 ```sh
 poetry run pytest
 ```
+
+## License
+
+Copyright (C) 2026 Cédric Bonhomme
+
+Straview is free software, licensed under the
+[GNU General Public License, version 3](LICENSE).

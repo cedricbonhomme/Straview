@@ -2,6 +2,10 @@
 
 Fetch your Strava data, chart it, and generate your year wrapped.
 
+**Demo:** <https://www.cedricbonhomme.org/sport/>, a section of my website built
+on Straview's Python API and updated with
+[one script](https://git.sr.ht/~cedric/cedricbonhomme.org/tree/master/item/scripts/sport.py).
+
 ## Install
 
 Python 3.11 or later:

@@ -47,9 +47,11 @@ This writes up to nine 1080 × 1920 slides to `output/wrapped-2026/`: cover,
 totals, sports, months, active days, start times, records, routes and a summary.
 
 **Before you share them:** Straview reads all your activities, including "Only
-Me" ones and the parts of routes hidden by your privacy zones. Add
-`--exclude-private` to leave out "Only Me" activities. Routes are drawn as
-shapes without a map or coordinates, but they are not trimmed.
+Me" ones. Add `--exclude-private` to leave those out; activities visible to
+followers only are kept. Routes are drawn as shapes without a map or
+coordinates. Strava sends them already cut by your privacy zones, but only at
+their beginning and end: a route that passes by your home in between still shows
+it. The full positions, which `client.streams()` can return, are not cut.
 
 ## Charts
 

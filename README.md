@@ -8,12 +8,13 @@ on Straview's Python API and updated with
 
 ## Install
 
-Python 3.11 or later:
+Straview is [on PyPI](https://pypi.org/project/straview/) and needs Python 3.11
+or later:
 
 ```sh
-poetry install          # then prefix commands with `poetry run`
+pipx install straview   # the `straview` command
 # or
-pipx install .
+pip install straview    # in a virtual environment, to use it from Python
 ```
 
 Try it without a Strava account, on made-up activities:
@@ -108,6 +109,9 @@ respected.
 ## Development
 
 ```sh
+git clone https://github.com/cedricbonhomme/Straview.git
+cd Straview
+poetry install          # then prefix commands with `poetry run`
 poetry run pytest
 ```
 
@@ -116,4 +120,4 @@ poetry run pytest
 Copyright (C) 2026 Cédric Bonhomme
 
 Straview is free software, licensed under the
-[GNU General Public License, version 3](LICENSE).
+[GNU General Public License, version 3](https://github.com/cedricbonhomme/Straview/blob/main/LICENSE).

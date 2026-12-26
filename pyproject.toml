@@ -4,11 +4,17 @@ version = "0.1.0"
 description = "Fetch your Strava data, chart it, and generate your year wrapped."
 readme = "README.md"
 license = "GPL-3.0-only"
+authors = [{ name = "Cédric Bonhomme" }]
 requires-python = ">=3.11"
 dependencies = [
     "requests>=2.32",
     "matplotlib>=3.9",
 ]
+
+[project.urls]
+Repository = "https://github.com/cedricbonhomme/Straview"
+Issues = "https://github.com/cedricbonhomme/Straview/issues"
+Demo = "https://www.cedricbonhomme.org/sport/"
 
 [project.scripts]
 straview = "straview.cli:main"

@@ -77,6 +77,20 @@ ignore them. Formats are `png`, `svg`, `pdf`, `jpg` and `webp`.
 its activities to CSV (metres and seconds). `--year`, `--sport` and
 `--exclude-private` work with these too.
 
+## Routes you repeat
+
+```sh
+straview repeats                 # routes done at least twice, over all the years
+straview repeats 1               # every time you did the first one
+straview repeats --sport Run --year 2026 --min 5
+```
+
+The list gives your fastest and latest time on each route. Two activities are on
+the same route when they are of the same sport and at least 90% of their paths
+are within 60 metres of each other, in the same direction, with lengths that
+differ by 5% at most. A longer detour makes it another route. Activities without
+GPS are ignored.
+
 ## From Python
 
 ```python
@@ -89,6 +103,17 @@ for activity in client.activities():
 detail = client.activity(1234567890)
 streams = client.streams(1234567890, keys=("time", "heartrate"))
 gear = client.get("/gear/b1234567")  # any other GET endpoint your access allows
+```
+
+Routes can be found in any list of activities:
+
+```python
+from straview import find_routes
+from straview.config import activities_path
+from straview.store import Store
+
+for route in find_routes(Store(activities_path()).activities()):
+    print(route.sport, len(route.activities), route.fastest.start)
 ```
 
 The client refreshes tokens, waits when the 15-minute rate limit is reached, and

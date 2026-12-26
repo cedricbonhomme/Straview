@@ -17,9 +17,11 @@ from .activity import Activity
 from .auth import AuthError, Credentials
 from .client import StravaClient, StravaError
 from .config import activities_path, credentials_path
+from .repeats import Route, find_routes, speed
 from .store import Store
 
 DEFAULT_PORT = 8721
+ON_FOOT = {"Run", "Trail run", "Virtual run", "Walk", "Hike"}
 
 
 class UsageError(Exception):
@@ -31,7 +33,7 @@ def _load(args: argparse.Namespace) -> tuple[list[Activity], str]:
     if args.demo:
         from .demo import demo_activities
 
-        activities, athlete = demo_activities(_end(args.year)), ""
+        activities, athlete = demo_activities(_end(args.year or date.today().year)), ""
     else:
         store = Store(activities_path())
         if not store.raw:
@@ -48,6 +50,8 @@ def _load(args: argparse.Namespace) -> tuple[list[Activity], str]:
                 f"Yours are: {', '.join(sorted(known.values()))}."
             )
         activities = [a for a in activities if a.sport.lower() in wanted]
+    if args.year is None:
+        return activities, athlete
     if not stats.in_year(activities, args.year):
         raise UsageError(f"No matching activities in {args.year}.")
     return activities, athlete
@@ -98,6 +102,66 @@ def show_stats(args: argparse.Namespace) -> None:
 def _totals(activities: list[Activity]) -> list[str]:
     metrics = ("count", "distance", "time", "elevation")
     return [f"{stats.total(activities, metric):,.0f}" for metric in metrics]
+
+
+def repeats(args: argparse.Namespace) -> None:
+    activities, _ = _load(args)
+    if args.year is not None:
+        activities = stats.in_year(activities, args.year)
+    routes = find_routes(activities, args.min)
+    if not routes:
+        raise UsageError(f"No route done at least {args.min} times.")
+    if args.route is None:
+        _list_routes(routes)
+    elif 1 <= args.route <= len(routes):
+        _show_route(args.route, routes[args.route - 1])
+    else:
+        raise UsageError(f"No route {args.route}: they go from 1 to {len(routes)}.")
+
+
+def _list_routes(routes: list[Route]) -> None:
+    row = "{:>3}  {:<20}{:>6}{:>8}{:>11}  {:<24}{:<24}"
+    print(row.format("#", "Sport", "Times", "Km", "Climb (m)", "Fastest", "Latest").rstrip())
+    for number, route in enumerate(routes, start=1):
+        fastest, latest = (
+            f"{_speed_label(a)} {a.start.date()}" for a in (route.fastest, route.latest)
+        )
+        climb = sorted(a.elevation for a in route.activities)[len(route.activities) // 2]
+        print(
+            row.format(
+                number, route.sport[:19], len(route.activities),
+                f"{route.distance / 1000:.1f}", f"{climb:,.0f}", fastest, latest,
+            ).rstrip()
+        )  # fmt: skip
+    print("\nAdd a number, with the same options, to see every time you did that route.")
+
+
+def _show_route(number: int, route: Route) -> None:
+    times = len(route.activities)
+    print(f"Route {number}: {route.sport}, {route.distance / 1000:.1f} km, {times} times\n")
+    row = "{:<12}{:>8}{:>10}{:>12}{:>10}  {}"
+    print(row.format("Date", "Km", "Time", "Speed", "Slower", "Name"))
+    best = speed(route.fastest)
+    for activity in route.activities:
+        slower = f"{(1 - speed(activity) / best) * 100:.0f}%" if speed(activity) else ""
+        minutes, seconds = divmod(activity.moving_time, 60)
+        print(
+            row.format(
+                str(activity.start.date()), f"{activity.distance / 1000:.1f}",
+                f"{minutes // 60}:{minutes % 60:02}:{seconds:02}", _speed_label(activity),
+                "fastest" if activity is route.fastest else slower, activity.name,
+            )
+        )  # fmt: skip
+
+
+def _speed_label(activity: Activity) -> str:
+    """Pace on foot, speed otherwise."""
+    if not speed(activity):
+        return "-"
+    if activity.sport in ON_FOOT:
+        minutes, seconds = divmod(round(1000 / speed(activity)), 60)
+        return f"{minutes}:{seconds:02} /km"
+    return f"{speed(activity) * 3.6:.1f} km/h"
 
 
 def export(args: argparse.Namespace) -> None:
@@ -163,17 +227,18 @@ def _formats(text: str) -> list[str]:
 
 
 def _parser() -> argparse.ArgumentParser:
-    selection = argparse.ArgumentParser(add_help=False)
-    selection.add_argument("--year", type=int, default=date.today().year)
-    selection.add_argument(
+    filters = argparse.ArgumentParser(add_help=False)
+    filters.add_argument(
         "--sport", action="append", help="only this sport, e.g. 'Trail run' (repeatable)"
     )
-    selection.add_argument(
+    filters.add_argument(
         "--exclude-private", action="store_true", help="leave out 'Only Me' activities"
     )
-    selection.add_argument(
+    filters.add_argument(
         "--demo", action="store_true", help="use made-up activities instead of yours"
     )
+    selection = argparse.ArgumentParser(add_help=False, parents=[filters])
+    selection.add_argument("--year", type=int, default=date.today().year)
     images = argparse.ArgumentParser(add_help=False)
     images.add_argument(
         "--format", type=_formats, default=["png"], help="comma-separated: png,svg,pdf"
@@ -198,6 +263,18 @@ def _parser() -> argparse.ArgumentParser:
         "stats", parents=[selection], help="print the year's totals"
     )
     command.set_defaults(run=show_stats)
+
+    command = commands.add_parser(
+        "repeats", parents=[filters], help="find the routes you did several times"
+    )
+    command.add_argument(
+        "route", type=int, nargs="?", help="number of a route in the list, for its details"
+    )
+    command.add_argument("--year", type=int, help="only this year (default: all of them)")
+    command.add_argument(
+        "--min", type=int, default=2, metavar="TIMES", help="at least this often (default: 2)"
+    )
+    command.set_defaults(run=repeats)
 
     command = commands.add_parser(
         "export", parents=[selection], help="write the year's activities to CSV"

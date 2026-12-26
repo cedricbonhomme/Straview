@@ -18,6 +18,7 @@ from straview.canvas import plain, ticks
 from straview.charts import CHARTS, THEMES, Request
 from straview.client import StravaClient, StravaError
 from straview.demo import demo_activities, encode_polyline
+from straview.repeats import find_routes
 from straview.store import Store
 from straview.wrapped import Year, slides
 
@@ -275,3 +276,73 @@ def test_cli_explains_missing_data(tmp_path, monkeypatch, capsys):
     assert "straview auth" in capsys.readouterr().err
     assert cli.main(["stats", "--demo", "--sport", "Curling"]) == 1
     assert "Trail run" in capsys.readouterr().err
+
+
+def path(*corners, shift=0.0, steps=20):
+    """A polyline through corners in kilometres, moved north by some metres."""
+    points = []
+    for (x0, y0), (x1, y1) in zip(corners, corners[1:]):
+        for step in range(steps):
+            x, y = x0 + (x1 - x0) * step / steps, y0 + (y1 - y0) * step / steps
+            points.append((49.5 + (y * 1000 + shift) / 111_195, 6 + x / 72.2))
+    return encode_polyline(points)
+
+
+SQUARE = [(0, 0), (2, 0), (2, 2), (0, 2), (0, 0)]
+
+
+def times_together(*polylines, **changes):
+    days = [make(f"2026-05-{i:02}", id=i, polyline=p) for i, p in enumerate(polylines, 1)]
+    return [[a.id for a in route.activities] for route in find_routes(days, **changes)]
+
+
+def test_same_route_despite_gps_errors_and_sampling():
+    # On both sides of 49.5 degrees north, with other points along the way.
+    south, north = path(*SQUARE, shift=-15), path(*SQUARE, shift=15, steps=7)
+    assert times_together(south, north) == [[1, 2]]
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        path(*SQUARE[::-1]),  # the other way round
+        path(*SQUARE, *SQUARE[1:]),  # two laps
+        path(*SQUARE, shift=300),  # a parallel street
+        path((0, 0), (2, 0), (2, 2), (1, 2), (1, 1), (0, 1), (0, 0)),  # as long, elsewhere
+        "",  # indoors
+        encode_polyline([(49.5, 6.0), (49.5, 6.0)]),  # motionless
+    ],
+)
+def test_different_routes_are_told_apart(other):
+    assert times_together(path(*SQUARE), other) == []
+
+
+def test_routes_are_sorted_and_need_the_same_sport():
+    line = path((0, 0), (5, 0))
+    days = [line, path(*SQUARE), line, path(*SQUARE), line]
+    assert times_together(*days) == [[1, 3, 5], [2, 4]]
+    assert times_together(*days, minimum=3) == [[1, 3, 5]]
+    run, ride = make(polyline=line), make(polyline=line, sport="Ride")
+    assert find_routes([run, ride]) == []
+
+
+def test_fastest_is_by_speed_and_ignores_missing_times():
+    line = path((0, 0), (5, 0))
+    activities = [
+        make("2026-05-01", polyline=line, distance=5000.0, moving_time=1500),
+        make("2026-05-02", polyline=line, distance=5200.0, moving_time=1520),
+        make("2026-05-03", polyline=line, distance=5000.0, moving_time=0),
+    ]
+    [route] = find_routes(reversed(activities))
+    assert route.fastest is activities[1] and route.latest is activities[2]
+
+
+def test_cli_lists_and_details_repeats(capsys):
+    assert cli.main(["repeats", "--demo"]) == 0
+    listed = capsys.readouterr().out
+    assert "/km" in listed and "Run" in listed
+    assert cli.main(["repeats", "1", "--demo", "--sport", "Run"]) == 0
+    assert capsys.readouterr().out.count(" fastest ") == 1
+    assert cli.main(["repeats", "99", "--demo"]) == 1
+    assert "from 1 to" in capsys.readouterr().err
+    assert cli.main(["repeats", "--demo", "--min", "9999"]) == 1

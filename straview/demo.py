@@ -18,6 +18,9 @@ _SPORTS = [
     ("Weight training", 1, (0, 0), 0, 0, ["Strength session"]),
 ]
 
+# Runs done again and again: distance (km) and seed of the shape.
+_FAVOURITES = [(6.2, 1), (10.4, 2)]
+
 
 def _loop(rng: random.Random, size: float) -> list[tuple[float, float]]:
     harmonics = [(k, rng.uniform(0, 0.5) / k, rng.uniform(0, 6.3)) for k in range(2, 7)]
@@ -51,6 +54,7 @@ def encode_polyline(points: list[tuple[float, float]]) -> str:
 def demo_activities(end: date, seed: int = 7) -> list[Activity]:
     """Two full years of activities before ``end``'s year, then up to ``end``."""
     rng = random.Random(seed)
+    habits = random.Random(seed)  # apart, so that the rest does not depend on them
     activities = []
     day = date(end.year - 2, 1, 1)
     while day <= end:
@@ -63,6 +67,11 @@ def demo_activities(end: date, seed: int = 7) -> list[Activity]:
             distance = rng.triangular(span[0], span[1], span[0] + (span[1] - span[0]) / 4)
             hours = distance / (speed * rng.uniform(0.9, 1.1)) if speed else 0.9
             outdoor = distance > 0 and sport != "Swim"
+            loop = _loop(rng, distance / 900) if outdoor else []
+            if sport == "Run" and habits.random() < 0.4:
+                distance, shape = habits.choice(_FAVOURITES)
+                hours = distance / (speed * habits.uniform(0.9, 1.1))
+                loop = _loop(random.Random(shape), distance / 900)
             hour = rng.choices([7, 8, 9, 12, 17, 18, 19], [5, 7, 4, 4, 3, 5, 2])[0]
             activities.append(
                 Activity(
@@ -75,9 +84,7 @@ def demo_activities(end: date, seed: int = 7) -> list[Activity]:
                     elevation=distance * climb * rng.uniform(0.6, 1.4),
                     kudos=int(rng.triangular(0, 45, 9)),
                     private=False,
-                    polyline=encode_polyline(_loop(rng, distance / 900))
-                    if outdoor
-                    else "",
+                    polyline=encode_polyline(loop),
                 )
             )
         day += timedelta(days=1)
